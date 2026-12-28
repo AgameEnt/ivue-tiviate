@@ -79,6 +79,8 @@ fun WelcomeScreen() {
     val graph = app.tiviate.ui.LocalGraph.current
     val context = LocalContext.current
     var note by remember { mutableStateOf<String?>(null) }
+    var ivueDialog by remember { mutableStateOf(false) }
+    if (ivueDialog) app.tiviate.ivue.IvueActivationDialog { ivueDialog = false }
     // Back from a reinstall or a new TV: a backup brings the playlists and settings back (GitHub discussion #15).
     val latest by produceState<app.tiviate.data.backup.BackupFile?>(null) {
         value = runCatching { app.tiviate.data.backup.BackupFiles.list(context).firstOrNull() }.getOrNull()
@@ -119,6 +121,7 @@ fun WelcomeScreen() {
     val sources: @Composable (Dp, Boolean) -> Unit = { height, phone ->
         val gap = if (phone) 12.dp else 16.dp
         Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            ActionButton("Code Management", { ivueDialog = true }, Modifier.fillMaxWidth(), primary = true, tag = "welcome_ivue_code", icon = Icons.Rounded.Key)
             // Both cards of a row grow together when a title wraps (narrow tablets, phones held sideways).
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
                 SourceCard(Icons.Rounded.Link, t("M3U link"), t("Paste a playlist web address"), Modifier.weight(1f).focusRequester(first), height, phone, primary = true) { nav.push(Screen.AddPlaylist(PlaylistType.M3U_URL)) }
@@ -181,15 +184,15 @@ fun WelcomeScreen() {
 @Composable
 private fun Logo(size: Dp) {
     // The logo layer of the adaptive icon has empty space around it: shift it so the mark lines up with the text.
-    Image(painterResource(R.mipmap.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(size).offset(x = -size * 0.16f))
+    Image(painterResource(R.drawable.ivue_icon), contentDescription = null, modifier = Modifier.size(size).offset(x = -size * 0.16f))
 }
 
 @Composable
 private fun Headline(fontSize: TextUnit, modifier: Modifier) {
-    val (text, nameAt) = brandTitle(t("Welcome to Tiviate"), APP_NAME)
+    val (text, nameAt) = brandTitle("Welcome to iVUE Tiviate", "iVUE Tiviate")
     val styled = buildAnnotatedString {
         append(text)
-        if (nameAt >= 0) addStyle(SpanStyle(color = Tokens.Cyan), nameAt, nameAt + APP_NAME.length)
+        if (nameAt >= 0) addStyle(SpanStyle(color = Tokens.Cyan), nameAt, nameAt + "iVUE Tiviate".length)
     }
     Text(styled, modifier, style = TextStyle(color = Tokens.Text, fontSize = fontSize, lineHeight = fontSize * 1.04f, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.025).em))
 }

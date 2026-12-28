@@ -1652,6 +1652,8 @@ private fun PlaylistsSection() {
     val playlists by graph.playlists.playlists.collectAsStateWithLifecycle(emptyList())
     val settings by graph.settings.settings.collectAsStateWithLifecycle(graph.settings.latest)
     var confirm by remember { mutableStateOf<PlaylistEntity?>(null) }
+    var ivueDialog by remember { mutableStateOf(false) }
+    if (ivueDialog) app.tiviate.ivue.IvueActivationDialog { ivueDialog = false }
 
     val pending = confirm
     if (pending != null) {
@@ -1704,6 +1706,7 @@ private fun PlaylistsSection() {
         }
         // Rows, not a line of buttons: Down walks through them like the settings (design A); same words as the welcome screen.
         Heading(t("Add another playlist"))
+        NavRow("Code Management", { ivueDialog = true }, tag = "settings_ivue_code", caption = "Register or refresh this device with iVUE", icon = Icons.Rounded.Key)
         NavRow(t("M3U link"), { nav.push(Screen.AddPlaylist(PlaylistType.M3U_URL)) }, caption = t("Paste a playlist web address"), icon = Icons.Rounded.Link)
         NavRow(t("Xtream Codes"), { nav.push(Screen.AddPlaylist(PlaylistType.XTREAM)) }, caption = t("Server, username and password"), icon = Icons.Rounded.Key)
         NavRow(t("Stalker portal"), { nav.push(Screen.AddPlaylist(PlaylistType.STALKER)) }, tag = "add_stalker", caption = t("Portal address and MAC"))

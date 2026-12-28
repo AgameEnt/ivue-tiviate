@@ -100,6 +100,11 @@ fun AppRoot() {
     }
 
     LaunchedEffect(Unit) {
+        val ivue = if (graph.ivue.registered()) graph.ivue.refresh() else null
+        if (ivue?.needsSync == true && ivue.playlistId != null) {
+            nav.replaceAll(Screen.Syncing(ivue.playlistId, isEdit = true))
+            return@LaunchedEffect
+        }
         val opening = graph.openChannel.value != null // started from a channel on the TV home screen
         val playlists = graph.db.playlists().all()
         if (playlists.isEmpty()) {
@@ -126,6 +131,36 @@ fun AppRoot() {
         if (graph.playlists.needsStartSync(settings.playlistUpdate, settings.updateOnStart)) {
             // A playlist that never loaded goes now; a routine refresh waits until the viewer has settled in.
             SyncScheduler.syncNow(context, atStart = true, delaySec = if (playlists.any { it.lastSyncAt == null }) 0 else 45)
+        }
+    }
+
+    // A managed device checks the existing admin panel while this screen is alive. Manual logins make no iVUE requests.
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(60_000)
+            if (!graph.ivue.registered()) continue
+            val result = graph.ivue.refresh()
+            if (result.removedActive) {
+                nav.replaceAll(if (graph.db.playlists().all().isEmpty()) Screen.Welcome else Screen.Player)
+            } else if (result.needsSync && result.playlistId != null && nav.current !is Screen.Syncing) {
+                val id = result.playlistId
+                val active = graph.settings.settings.first().activePlaylistId
+                if (active == null || active == id || nav.current == Screen.Welcome) {
+                    nav.replaceAll(Screen.Syncing(id, isEdit = true))
+                } else {
+                    // An unrelated manual playlist stays on screen.
+                    val ivueRevision = graph.ivue.managedRevision(id)
+                    graph.appScope.launch {
+                        graph.playlists.sync(id).collect { p ->
+                            when (p) {
+                                app.tiviate.data.SyncProgress.Done -> graph.ivue.reportApplied(id, true, ivueRevision)
+                                is app.tiviate.data.SyncProgress.Failed -> graph.ivue.reportApplied(id, false, ivueRevision)
+                                else -> Unit
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

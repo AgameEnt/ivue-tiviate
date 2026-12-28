@@ -45,13 +45,20 @@ fun SyncingScreen(playlistId: Long, isEdit: Boolean = false) {
     LaunchedEffect(attempt) {
         failure = null
         val opened = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        val ivueRevision = graph.ivue.managedRevision(playlistId)
         graph.appScope.launch {
             graph.playlists.sync(playlistId).collect { p ->
                 when (p) {
                     is SyncProgress.Channels -> channels = p.count
                     is SyncProgress.Guide -> opened.complete(true)
-                    is SyncProgress.Failed -> if (!opened.isCompleted) { failure = p.message; opened.complete(false) }
-                    SyncProgress.Done -> opened.complete(true)
+                    is SyncProgress.Failed -> {
+                        graph.appScope.launch { graph.ivue.reportApplied(playlistId, false, ivueRevision) }
+                        if (!opened.isCompleted) { failure = p.message; opened.complete(false) }
+                    }
+                    SyncProgress.Done -> {
+                        graph.appScope.launch { graph.ivue.reportApplied(playlistId, true, ivueRevision) }
+                        opened.complete(true)
+                    }
                 }
             }
         }
